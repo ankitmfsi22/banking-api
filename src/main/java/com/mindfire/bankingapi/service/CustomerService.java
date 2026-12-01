@@ -4,56 +4,58 @@ import com.mindfire.bankingapi.dto.CreateCustomerRequest;
 import com.mindfire.bankingapi.exception.CustomerNotFoundException;
 import com.mindfire.bankingapi.exception.InvalidRequestException;
 import com.mindfire.bankingapi.model.Customer;
+import com.mindfire.bankingapi.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 public class CustomerService {
     private static final Logger log = LoggerFactory.getLogger(CustomerService.class);
 
-    private final Map<String, Customer> customersById = new ConcurrentHashMap<>();
-    private final Map<String, Customer> customersByEmail = new ConcurrentHashMap<>();
-    private final AtomicInteger customerCounter = new AtomicInteger(1001);
+    private final CustomerRepository customerRepository;
+
+    public CustomerService(CustomerRepository customerRepository) {
+        this.customerRepository = customerRepository;
+    }
 
     public Customer createCustomer(CreateCustomerRequest request) {
         validate(request);
 
         String email = request.email().toLowerCase();
-        if (customersByEmail.containsKey(email)) {
+        if (customerRepository.existsByEmail(email)) {
             log.warn("Duplicate email attempted: {}", email);
             throw new InvalidRequestException("Email already registered");
         }
 
-        String customerId = "CUST" + customerCounter.getAndIncrement();
+        String customerId = customerRepository.nextCustomerId();
         Customer customer = new Customer(customerId, request.name().trim(), email, request.phone());
 
-        customersById.put(customerId, customer);
-        customersByEmail.put(email, customer);
+        try {
+            customerRepository.save(customer);
+        } catch (DuplicateKeyException e) {
+            log.warn("Duplicate email blocked by database: {}", email);
+            throw new InvalidRequestException("Email already registered");
+        }
+
         log.info("Customer created: {}", customerId);
         return customer;
     }
 
     public Customer getCustomer(String customerId) {
         log.debug("Fetching customer: {}", customerId);
-        Customer customer = customersById.get(customerId);
-        if (customer == null) {
-            log.warn("Customer not found: {}", customerId);
-            throw new CustomerNotFoundException(customerId);
-        }
-        return customer;
+        return customerRepository.findById(customerId)
+                .orElseThrow(() -> {
+                    log.warn("Customer not found: {}", customerId);
+                    return new CustomerNotFoundException(customerId);
+                });
     }
 
     public List<Customer> getAllCustomers() {
-        return customersById.values().stream()
-                .sorted(Comparator.comparing(Customer::getCustomerId))
-                .toList();
+        return customerRepository.findAll();
     }
 
     private void validate(CreateCustomerRequest request) {
