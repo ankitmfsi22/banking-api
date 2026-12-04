@@ -1,0 +1,82 @@
+package com.mindfire.bankingapi.service;
+
+import com.mindfire.bankingapi.dto.CreateAccountRequest;
+import com.mindfire.bankingapi.dto.TransferRequest;
+import com.mindfire.bankingapi.dto.TransferResponse;
+import com.mindfire.bankingapi.exception.InvalidRequestException;
+import com.mindfire.bankingapi.model.Account;
+import com.mindfire.bankingapi.model.AccountType;
+import com.mindfire.bankingapi.repository.AccountRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AccountServiceTest {
+
+    @Mock
+    private AccountRepository accountRepository;
+
+    @Mock
+    private CustomerService customerService;
+
+    @InjectMocks
+    private AccountService accountService;
+
+    private final Account savingsAccount = new Account("10001", "CUST1001", AccountType.SAVINGS, new BigDecimal("10000"));
+    private final Account currentAccount = new Account("10002", "CUST1001", AccountType.CURRENT, new BigDecimal("2000"));
+
+    @Test
+    void transfer_debitsAndCreditsWhenBalanceIsEnough() {
+        TransferRequest request = new TransferRequest("10001", "10002", new BigDecimal("1000"));
+        when(accountRepository.findByAccountNumber("10001")).thenReturn(Optional.of(savingsAccount));
+        when(accountRepository.findByAccountNumber("10002")).thenReturn(Optional.of(currentAccount));
+        when(accountRepository.debit("10001", new BigDecimal("1000"), new BigDecimal("1000"))).thenReturn(1);
+
+        TransferResponse response = accountService.transfer(request);
+
+        assertEquals("SUCCESS", response.status());
+        verify(accountRepository).credit("10002", new BigDecimal("1000"));
+    }
+
+    @Test
+    void transfer_throwsAndDoesNotCreditWhenBalanceIsLow() {
+        TransferRequest request = new TransferRequest("10001", "10002", new BigDecimal("50000"));
+        when(accountRepository.findByAccountNumber("10001")).thenReturn(Optional.of(savingsAccount));
+        when(accountRepository.findByAccountNumber("10002")).thenReturn(Optional.of(currentAccount));
+        when(accountRepository.debit("10001", new BigDecimal("50000"), new BigDecimal("1000"))).thenReturn(0);
+
+        assertThrows(InvalidRequestException.class, () -> accountService.transfer(request));
+        verify(accountRepository, never()).credit(anyString(), any(BigDecimal.class));
+    }
+
+    @Test
+    void transfer_throwsWhenSourceAndDestinationAreSame() {
+        TransferRequest request = new TransferRequest("10001", "10001", new BigDecimal("100"));
+
+        assertThrows(InvalidRequestException.class, () -> accountService.transfer(request));
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    void createAccount_throwsWhenSavingsDepositIsBelowMinimum() {
+        CreateAccountRequest request = new CreateAccountRequest("CUST1001", AccountType.SAVINGS, new BigDecimal("500"));
+
+        assertThrows(InvalidRequestException.class, () -> accountService.createAccount(request));
+        verify(accountRepository, never()).save(any(Account.class));
+    }
+}
