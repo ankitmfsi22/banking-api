@@ -1,28 +1,24 @@
 package com.mindfire.bankingapi.service;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.mindfire.bankingapi.config.BankProperties;
 import org.springframework.stereotype.Service;
 
 @Service
 public class GreetingService {
 
-    private final String bankName;
-    private final String welcomeMessage;
-    private final int savingsMinimumBalance;
+    private final BankProperties bankProperties;
 
-    public GreetingService(@Value("${bank.name}") String bankName,
-                           @Value("${bank.welcome-message}") String welcomeMessage,
-                           @Value("${bank.savings.minimum-balance}") int savingsMinimumBalance) {
-        this.bankName = bankName;
-        this.welcomeMessage = welcomeMessage;
-        this.savingsMinimumBalance = savingsMinimumBalance;
+    public GreetingService(BankProperties bankProperties) {
+        this.bankProperties = bankProperties;
     }
 
     public String getWelcomeMessage() {
-        return welcomeMessage;
+        return bankProperties.welcomeMessage();
     }
 
     public String getBankInfo() {
-        return bankName + " | Savings minimum balance: INR " + savingsMinimumBalance;
+        return bankProperties.name()
+                + " | Savings minimum balance: INR " + bankProperties.savingsMinimumBalance()
+                + " | Max transfer amount: INR " + bankProperties.maxTransferAmount();
     }
 }

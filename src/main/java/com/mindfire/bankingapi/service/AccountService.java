@@ -1,5 +1,6 @@
 package com.mindfire.bankingapi.service;
 
+import com.mindfire.bankingapi.config.BankProperties;
 import com.mindfire.bankingapi.dto.CreateAccountRequest;
 import com.mindfire.bankingapi.dto.TransferRequest;
 import com.mindfire.bankingapi.dto.TransferResponse;
@@ -20,10 +21,12 @@ public class AccountService {
 
     private final AccountRepository accountRepository;
     private final CustomerService customerService;
+    private final BankProperties bankProperties;
 
-    public AccountService(AccountRepository accountRepository, CustomerService customerService) {
+    public AccountService(AccountRepository accountRepository, CustomerService customerService, BankProperties bankProperties) {
         this.accountRepository = accountRepository;
         this.customerService = customerService;
+        this.bankProperties = bankProperties;
     }
 
     public Account createAccount(CreateAccountRequest request) {
@@ -36,7 +39,7 @@ public class AccountService {
 
         customerService.getCustomer(request.customerId());
 
-        BigDecimal minimumBalance = request.accountType().getMinimumBalance();
+        BigDecimal minimumBalance = bankProperties.minimumBalanceFor(request.accountType());
         if (request.initialDeposit().compareTo(minimumBalance) < 0) {
             throw new InvalidRequestException("Initial deposit must be at least INR " + minimumBalance);
         }
@@ -59,6 +62,9 @@ public class AccountService {
         if (request.amount() == null || request.amount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidRequestException("Amount must be greater than 0");
         }
+        if (request.amount().compareTo(bankProperties.maxTransferAmount()) > 0) {
+            throw new InvalidRequestException("Transfer amount cannot exceed INR " + bankProperties.maxTransferAmount());
+        }
         if (request.fromAccount() == null || request.fromAccount().equals(request.toAccount())) {
             throw new InvalidRequestException("Source and destination account must be different");
         }
@@ -66,15 +72,11 @@ public class AccountService {
         Account fromAccount = getAccount(request.fromAccount());
         getAccount(request.toAccount());
 
-        BigDecimal minimumBalance = fromAccount.getAccountType().getMinimumBalance();
+        BigDecimal minimumBalance = bankProperties.minimumBalanceFor(fromAccount.getAccountType());
         int updatedRows = accountRepository.debit(fromAccount.getAccountNumber(), request.amount(), minimumBalance);
         if (updatedRows == 0) {
             log.warn("Insufficient balance in account {}", fromAccount.getAccountNumber());
             throw new InvalidRequestException("Insufficient balance");
-        }
-
-        if (request.amount().compareTo(new BigDecimal("999")) == 0) {
-            throw new IllegalStateException("Simulated failure after debit");
         }
 
         accountRepository.credit(request.toAccount(), request.amount());

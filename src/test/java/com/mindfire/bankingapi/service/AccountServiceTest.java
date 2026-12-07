@@ -1,5 +1,6 @@
 package com.mindfire.bankingapi.service;
 
+import com.mindfire.bankingapi.config.BankProperties;
 import com.mindfire.bankingapi.dto.CreateAccountRequest;
 import com.mindfire.bankingapi.dto.TransferRequest;
 import com.mindfire.bankingapi.dto.TransferResponse;
@@ -7,9 +8,9 @@ import com.mindfire.bankingapi.exception.InvalidRequestException;
 import com.mindfire.bankingapi.model.Account;
 import com.mindfire.bankingapi.model.AccountType;
 import com.mindfire.bankingapi.repository.AccountRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,11 +35,22 @@ class AccountServiceTest {
     @Mock
     private CustomerService customerService;
 
-    @InjectMocks
     private AccountService accountService;
 
     private final Account savingsAccount = new Account("10001", "CUST1001", AccountType.SAVINGS, new BigDecimal("10000"));
     private final Account currentAccount = new Account("10002", "CUST1001", AccountType.CURRENT, new BigDecimal("2000"));
+
+    @BeforeEach
+    void setUp() {
+        BankProperties bankProperties = new BankProperties(
+                "Mindfire Bank",
+                "Welcome",
+                new BigDecimal("1000"),
+                BigDecimal.ZERO,
+                new BigDecimal("100000")
+        );
+        accountService = new AccountService(accountRepository, customerService, bankProperties);
+    }
 
     @Test
     void transfer_debitsAndCreditsWhenBalanceIsEnough() {
@@ -67,6 +79,14 @@ class AccountServiceTest {
     @Test
     void transfer_throwsWhenSourceAndDestinationAreSame() {
         TransferRequest request = new TransferRequest("10001", "10001", new BigDecimal("100"));
+
+        assertThrows(InvalidRequestException.class, () -> accountService.transfer(request));
+        verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    void transfer_throwsWhenAmountExceedsMaxLimit() {
+        TransferRequest request = new TransferRequest("10001", "10002", new BigDecimal("200000"));
 
         assertThrows(InvalidRequestException.class, () -> accountService.transfer(request));
         verifyNoInteractions(accountRepository);
