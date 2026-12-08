@@ -24,7 +24,10 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/hello", "/welcome", "/bank-info", "/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/customers", "/accounts").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/customers/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/customers/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .httpBasic(Customizer.withDefaults());

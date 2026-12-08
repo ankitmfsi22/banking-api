@@ -1,9 +1,11 @@
 package com.mindfire.bankingapi.controller;
 
+import com.mindfire.bankingapi.dto.AmountRequest;
 import com.mindfire.bankingapi.dto.CreateAccountRequest;
 import com.mindfire.bankingapi.dto.TransferRequest;
 import com.mindfire.bankingapi.dto.TransferResponse;
 import com.mindfire.bankingapi.model.Account;
+import com.mindfire.bankingapi.model.Transaction;
 import com.mindfire.bankingapi.service.AccountService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +15,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/accounts")
@@ -33,6 +37,21 @@ public class AccountController {
     @GetMapping("/{accountNumber}")
     public Account getAccount(@PathVariable String accountNumber) {
         return accountService.getAccount(accountNumber);
+    }
+
+    @PostMapping("/{accountNumber}/deposit")
+    public Transaction deposit(@PathVariable String accountNumber, @RequestBody AmountRequest request) {
+        return accountService.deposit(accountNumber, request.amount());
+    }
+
+    @PostMapping("/{accountNumber}/withdraw")
+    public Transaction withdraw(@PathVariable String accountNumber, @RequestBody AmountRequest request) {
+        return accountService.withdraw(accountNumber, request.amount());
+    }
+
+    @GetMapping("/{accountNumber}/transactions")
+    public List<Transaction> getTransactionHistory(@PathVariable String accountNumber) {
+        return accountService.getTransactionHistory(accountNumber);
     }
 
     @PostMapping("/transfer")

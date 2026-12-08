@@ -7,7 +7,9 @@ import com.mindfire.bankingapi.dto.TransferResponse;
 import com.mindfire.bankingapi.exception.InvalidRequestException;
 import com.mindfire.bankingapi.model.Account;
 import com.mindfire.bankingapi.model.AccountType;
+import com.mindfire.bankingapi.model.Transaction;
 import com.mindfire.bankingapi.repository.AccountRepository;
+import com.mindfire.bankingapi.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +35,9 @@ class AccountServiceTest {
     private AccountRepository accountRepository;
 
     @Mock
+    private TransactionRepository transactionRepository;
+
+    @Mock
     private CustomerService customerService;
 
     private AccountService accountService;
@@ -49,20 +54,23 @@ class AccountServiceTest {
                 BigDecimal.ZERO,
                 new BigDecimal("100000")
         );
-        accountService = new AccountService(accountRepository, customerService, bankProperties);
+        accountService = new AccountService(accountRepository, transactionRepository, customerService, bankProperties);
     }
 
     @Test
-    void transfer_debitsAndCreditsWhenBalanceIsEnough() {
+    void transfer_debitsCreditsAndRecordsTransaction() {
         TransferRequest request = new TransferRequest("10001", "10002", new BigDecimal("1000"));
         when(accountRepository.findByAccountNumber("10001")).thenReturn(Optional.of(savingsAccount));
         when(accountRepository.findByAccountNumber("10002")).thenReturn(Optional.of(currentAccount));
         when(accountRepository.debit("10001", new BigDecimal("1000"), new BigDecimal("1000"))).thenReturn(1);
+        when(transactionRepository.nextTransactionId()).thenReturn("TXN1001");
 
         TransferResponse response = accountService.transfer(request);
 
         assertEquals("SUCCESS", response.status());
+        assertEquals("TXN1001", response.transactionId());
         verify(accountRepository).credit("10002", new BigDecimal("1000"));
+        verify(transactionRepository).save(any(Transaction.class));
     }
 
     @Test
@@ -74,6 +82,7 @@ class AccountServiceTest {
 
         assertThrows(InvalidRequestException.class, () -> accountService.transfer(request));
         verify(accountRepository, never()).credit(anyString(), any(BigDecimal.class));
+        verify(transactionRepository, never()).save(any(Transaction.class));
     }
 
     @Test
@@ -90,6 +99,15 @@ class AccountServiceTest {
 
         assertThrows(InvalidRequestException.class, () -> accountService.transfer(request));
         verifyNoInteractions(accountRepository);
+    }
+
+    @Test
+    void withdraw_throwsWhenBalanceGoesBelowMinimum() {
+        when(accountRepository.findByAccountNumber("10001")).thenReturn(Optional.of(savingsAccount));
+        when(accountRepository.debit("10001", new BigDecimal("9500"), new BigDecimal("1000"))).thenReturn(0);
+
+        assertThrows(InvalidRequestException.class, () -> accountService.withdraw("10001", new BigDecimal("9500")));
+        verify(transactionRepository, never()).save(any(Transaction.class));
     }
 
     @Test

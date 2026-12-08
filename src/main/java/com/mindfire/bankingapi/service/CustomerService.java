@@ -1,12 +1,14 @@
 package com.mindfire.bankingapi.service;
 
 import com.mindfire.bankingapi.dto.CreateCustomerRequest;
+import com.mindfire.bankingapi.dto.UpdateCustomerRequest;
 import com.mindfire.bankingapi.exception.CustomerNotFoundException;
 import com.mindfire.bankingapi.exception.InvalidRequestException;
 import com.mindfire.bankingapi.model.Customer;
 import com.mindfire.bankingapi.repository.CustomerRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +25,11 @@ public class CustomerService {
     }
 
     public Customer createCustomer(CreateCustomerRequest request) {
-        validate(request);
+        validateName(request.name());
+        if (request.email() == null || !request.email().matches("^[\\w.]+@[\\w]+\\.[a-zA-Z]{2,}$")) {
+            throw new InvalidRequestException("Invalid email");
+        }
+        validatePhone(request.phone());
 
         String email = request.email().toLowerCase();
         if (customerRepository.existsByEmail(email)) {
@@ -58,14 +64,42 @@ public class CustomerService {
         return customerRepository.findAll();
     }
 
-    private void validate(CreateCustomerRequest request) {
-        if (request.name() == null || request.name().isBlank()) {
+    public Customer updateCustomer(String customerId, UpdateCustomerRequest request) {
+        validateName(request.name());
+        validatePhone(request.phone());
+
+        int updatedRows = customerRepository.update(customerId, request.name().trim(), request.phone());
+        if (updatedRows == 0) {
+            throw new CustomerNotFoundException(customerId);
+        }
+
+        log.info("Customer updated: {}", customerId);
+        return getCustomer(customerId);
+    }
+
+    public void deleteCustomer(String customerId) {
+        int deletedRows;
+        try {
+            deletedRows = customerRepository.deleteById(customerId);
+        } catch (DataIntegrityViolationException e) {
+            log.warn("Delete blocked, customer has accounts: {}", customerId);
+            throw new InvalidRequestException("Customer has accounts and cannot be deleted");
+        }
+
+        if (deletedRows == 0) {
+            throw new CustomerNotFoundException(customerId);
+        }
+        log.info("Customer deleted: {}", customerId);
+    }
+
+    private void validateName(String name) {
+        if (name == null || name.isBlank()) {
             throw new InvalidRequestException("Name cannot be empty");
         }
-        if (request.email() == null || !request.email().matches("^[\\w.]+@[\\w]+\\.[a-zA-Z]{2,}$")) {
-            throw new InvalidRequestException("Invalid email");
-        }
-        if (request.phone() == null || !request.phone().matches("^[6-9]\\d{9}$")) {
+    }
+
+    private void validatePhone(String phone) {
+        if (phone == null || !phone.matches("^[6-9]\\d{9}$")) {
             throw new InvalidRequestException("Phone number must be 10 digits");
         }
     }

@@ -63,4 +63,16 @@ public class CustomerRepository {
                 customerRowMapper
         );
     }
+    public int update(String customerId, String name, String phone) {
+        return jdbcTemplate.update(
+                "UPDATE customers SET name = ?, phone = ? WHERE customer_id = ?",
+                name,
+                phone,
+                customerId
+        );
+    }
+
+    public int deleteById(String customerId) {
+        return jdbcTemplate.update("DELETE FROM customers WHERE customer_id = ?", customerId);
+    }
 }
