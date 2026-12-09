@@ -17,11 +17,12 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Banking API")
                         .version("1.0.0")
-                        .description("REST APIs for customers, accounts and transactions"))
-                .addSecurityItem(new SecurityRequirement().addList("basicAuth"))
+                        .description("REST APIs for customers, accounts and transactions. Login at /auth/login and use the token with Authorize."))
+                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .components(new Components()
-                        .addSecuritySchemes("basicAuth", new SecurityScheme()
+                        .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")));
+                                .scheme("bearer")
+                                .bearerFormat("JWT")));
     }
 }

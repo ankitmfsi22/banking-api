@@ -1,0 +1,3 @@
+2026-12-09 16:40:52.385696+05:30 jdbc[5]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Syntax error in SQL statement "SELECT * FROM ACCOUNTS CUSTOMERS [*]TRANSACTIONS"; SQL statement:
+SELECT * FROM ACCOUNTS CUSTOMERS TRANSACTIONS [42000-252]

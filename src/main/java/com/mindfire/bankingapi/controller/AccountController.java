@@ -39,6 +39,12 @@ public class AccountController {
         return accountService.getAccount(accountNumber);
     }
 
+    /**
+     *
+     * @param accountNumber
+     * @param request
+     * @return
+     */
     @PostMapping("/{accountNumber}/deposit")
     public Transaction deposit(@PathVariable String accountNumber, @RequestBody AmountRequest request) {
         return accountService.deposit(accountNumber, request.amount());

@@ -98,7 +98,7 @@ public class AccountService {
         log.info("Withdraw of {} from {} completed", amount, accountNumber);
         return transaction;
     }
-
+//transcation for private does not work
     @Transactional
     public TransferResponse transfer(TransferRequest request) {
         validateAmount(request.amount());
